@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MAGA (Make ngA Great Again)
 // @namespace    https://bbs.nga.cn/
-// @version      0.4
+// @version      0.5
 // @author       HandWarmer
 // @icon         http://bbs.nga.cn/favicon.ico
 // @include      /^https?://(bbs\.ngacn\.cc|nga\.178\.com|bbs\.nga\.cn)/.+/
@@ -11,6 +11,8 @@
 // @match        *://ngacn.cc/*
 // @run-at       document-start
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/Handwarmer/GreasemonkeyScripts/master/nga.user.js
+// @downloadURL  https://raw.githubusercontent.com/Handwarmer/GreasemonkeyScripts/master/nga.user.js
 // ==/UserScript==
 
 (function () {

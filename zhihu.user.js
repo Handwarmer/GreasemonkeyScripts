@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         知乎摸鱼模式 (Zhihu Plain)
 // @namespace    https://www.zhihu.com/
-// @version      0.8
+// @version      0.9
 // @description  把知乎改成朴素的白底黑字：去掉广告、侧栏、头像、颜色和阴影，图片默认隐藏（点 [图片] 再显示）。按 R 开关，按 E 显示/隐藏顶部导航栏。
 // @match        https://www.zhihu.com/*
 // @match        https://zhuanlan.zhihu.com/*
 // @run-at       document-start
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/Handwarmer/GreasemonkeyScripts/master/zhihu.user.js
+// @downloadURL  https://raw.githubusercontent.com/Handwarmer/GreasemonkeyScripts/master/zhihu.user.js
 // ==/UserScript==
 
 (function () {
