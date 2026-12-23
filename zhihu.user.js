@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         知乎摸鱼模式 (Zhihu Plain)
 // @namespace    https://www.zhihu.com/
-// @version      0.9
+// @version      0.10
 // @description  把知乎改成朴素的白底黑字：去掉广告、侧栏、头像、颜色和阴影，图片默认隐藏（点 [图片] 再显示）。按 R 开关，按 E 显示/隐藏顶部导航栏。
 // @match        https://www.zhihu.com/*
 // @match        https://zhuanlan.zhihu.com/*
@@ -51,9 +51,11 @@ html.zp-on * {
     box-shadow: none !important;
     text-shadow: none !important;
     border-radius: 0 !important;
+}
+/* 不能去掉 animation / transition：知乎的看大图弹层要等动画结束事件才会关闭，去掉后页面会卡死在黑色背景上。
+   看大图时（html.zp-viewing）也保留背景图，大图查看器可能用它显示图片 */
+html.zp-on:not(.zp-viewing) * {
     background-image: none !important;
-    animation: none !important;
-    transition: none !important;
 }
 html.zp-on svg, html.zp-on svg * {
     fill: #999 !important;
@@ -125,7 +127,7 @@ html.zp-on .Topstory-mainColumn, html.zp-on .Question-mainColumn, html.zp-on .Co
 }
 
 /* 图片：默认全部隐藏（图标、头像、封面也算），公式图片照常显示 */
-html.zp-on img:not(.ztext-math):not([data-eeimg]) {
+html.zp-on:not(.zp-viewing) img:not(.ztext-math):not([data-eeimg]) {
     display: none !important;
 }
 /* 可以点开的图片外框：回答正文里是 figure，评论区里是 .comment_img。
@@ -228,8 +230,42 @@ ${BOXES.map((b) => `html.zp-on ${b}[${OPEN_ATTR}]::after`).join(', ')} {
             e.stopPropagation();
             close(box);
         }
-        // 已展开时点图片本身：交给知乎（打开大图）
+        else {
+            // 已展开时点图片本身：交给知乎打开大图，期间暂停隐藏图片，否则大图也被藏掉
+            startViewing();
+        }
     }, true);
+
+    // ---- 看大图：知乎的大图弹层是另外渲染的，里面的图片不在外框里，会被"隐藏全部图片"的规则藏掉。
+    // 点开大图时给 html 加 zp-viewing 暂停隐藏，弹层（新出现的 position: fixed 元素）消失后再去掉 ----
+
+    const VIEWING_CLASS = 'zp-viewing';
+    let viewStart = 0;
+    let viewTimer = null;
+    const overlays = new Set();
+    const stopViewing = () => {
+        root.classList.remove(VIEWING_CLASS);
+        clearInterval(viewTimer);
+        viewTimer = null;
+        overlays.clear();
+    };
+    const startViewing = () => {
+        root.classList.add(VIEWING_CLASS);
+        viewStart = Date.now();
+        overlays.clear();
+        clearInterval(viewTimer);
+        viewTimer = setInterval(() => {
+            const elapsed = Date.now() - viewStart;
+            const alive = [...overlays].some((el) => el.isConnected);
+            // 3 秒内没出现弹层（这张图不能放大），或者弹层已经关掉了
+            if ((overlays.size === 0 && elapsed > 3000) || (overlays.size > 0 && !alive)) stopViewing();
+        }, 300);
+    };
+    const trackOverlay = (node) => {
+        if (!root.classList.contains(VIEWING_CLASS) || Date.now() - viewStart > 3000) return;
+        const els = [node, ...node.querySelectorAll(':scope > *, :scope > * > *')];
+        if (els.some((el) => getComputedStyle(el).position === 'fixed')) overlays.add(node);
+    };
 
     // 只在新加进来的节点里找之前点开过的图片，把展开状态补回去；只改属性，不插节点
     const restoreOpen = (node) => {
@@ -269,7 +305,9 @@ ${BOXES.map((b) => `html.zp-on ${b}[${OPEN_ATTR}]::after`).join(', ')} {
     const bodyObserver = new MutationObserver((mutations) => {
         for (const m of mutations) {
             m.addedNodes.forEach((node) => {
-                if (node.nodeType === Node.ELEMENT_NODE) restoreOpen(node);
+                if (node.nodeType !== Node.ELEMENT_NODE) return;
+                restoreOpen(node);
+                trackOverlay(node);
             });
         }
     });
