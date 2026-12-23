@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         知乎摸鱼模式 (Zhihu Plain)
 // @namespace    https://www.zhihu.com/
-// @version      0.10
+// @version      0.11
 // @description  把知乎改成朴素的白底黑字：去掉广告、侧栏、头像、颜色和阴影，图片默认隐藏（点 [图片] 再显示）。按 R 开关，按 E 显示/隐藏顶部导航栏。
 // @match        https://www.zhihu.com/*
 // @match        https://zhuanlan.zhihu.com/*
@@ -52,8 +52,16 @@ html.zp-on * {
     text-shadow: none !important;
     border-radius: 0 !important;
 }
-/* 不能去掉 animation / transition：知乎的看大图弹层要等动画结束事件才会关闭，去掉后页面会卡死在黑色背景上。
-   看大图时（html.zp-viewing）也保留背景图，大图查看器可能用它显示图片 */
+/* 动画不能直接 none：知乎的看大图弹层要等动画结束事件才会关闭，none 了事件不触发，页面会卡死在黑色背景上。
+   改成 1ms 一闪而过，看不到动画，结束事件照样触发 */
+html.zp-on *, html.zp-on *::before, html.zp-on *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+}
+/* 看大图时（html.zp-viewing）保留背景图，大图查看器可能用它显示图片 */
 html.zp-on:not(.zp-viewing) * {
     background-image: none !important;
 }
