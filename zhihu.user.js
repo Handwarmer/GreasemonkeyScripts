@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         知乎摸鱼模式 (Zhihu Plain)
 // @namespace    https://www.zhihu.com/
-// @version      0.11
-// @description  把知乎改成朴素的白底黑字：去掉广告、侧栏、头像、颜色和阴影，图片默认隐藏（点 [图片] 再显示）。按 R 开关，按 E 显示/隐藏顶部导航栏。
+// @version      0.12
+// @description  把知乎改成朴素的白底黑字：去掉广告、侧栏、头像、颜色和阴影，图片默认隐藏（点 [图片] 再显示）。顶部导航栏永久隐藏。按 R 开关，按 E 展开/收起全部图片。
 // @match        https://www.zhihu.com/*
 // @match        https://zhuanlan.zhihu.com/*
 // @run-at       document-start
@@ -17,8 +17,6 @@
     const ON_CLASS = 'zp-on';
     const OPEN_ATTR = 'data-zp-open';
     const STORE_KEY = 'zhihu-plain-off';
-    const HEADER_CLASS = 'zp-show-header';
-    const HEADER_STORE_KEY = 'zhihu-plain-show-header';
     const FAKE_TITLE = 'Untitled';
     const BLANK_ICON = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
     // 字号（px）：正文、回答标题、[图片]/[收起] 这类小字。嫌大嫌小改这三个数就行
@@ -29,8 +27,6 @@
     // 默认开启；按 R 关掉后会记住，下次打开还是关着
     const root = document.documentElement;
     if (localStorage.getItem(STORE_KEY) !== '1') root.classList.add(ON_CLASS);
-    // 顶部导航栏默认隐藏；按 E 显示/隐藏，同样会记住
-    if (localStorage.getItem(HEADER_STORE_KEY) === '1') root.classList.add(HEADER_CLASS);
     const isOn = () => root.classList.contains(ON_CLASS);
 
     // 可以点开的图片外框：回答正文的 figure（只取最里层，知乎有时会套两层 figure），评论区的 .comment_img
@@ -117,10 +113,10 @@ html.zp-on .ModalLoading-content, html.zp-on .CircleLoadingBar {
     display: none !important;
 }
 
-/* 顶部导航栏（logo、关注/推荐/热榜、搜索框、消息）整个去掉，连同外面包着它的 sticky 容器；按 E 切换 */
-html.zp-on:not(.${HEADER_CLASS}) header.AppHeader,
-html.zp-on:not(.${HEADER_CLASS}) div:has(> header.AppHeader),
-html.zp-on:not(.${HEADER_CLASS}) div:has(> header.AppHeader) + div:empty {   /* 给顶栏留位置的空白占位块 */
+/* 顶部导航栏（logo、关注/推荐/热榜、搜索框、消息）整个去掉，连同外面包着它的 sticky 容器 */
+html.zp-on header.AppHeader,
+html.zp-on div:has(> header.AppHeader),
+html.zp-on div:has(> header.AppHeader) + div:empty {   /* 给顶栏留位置的空白占位块 */
     display: none !important;
 }
 
@@ -328,7 +324,37 @@ ${BOXES.map((b) => `html.zp-on ${b}[${OPEN_ATTR}]::after`).join(', ')} {
     if (document.body) start();
     else document.addEventListener('DOMContentLoaded', start);
 
-    // ---- 快捷键：R 开关摸鱼模式，E 显示/隐藏顶部导航栏（在输入框里打字时不触发） ----
+    // ---- E：展开 / 收起全部图片 ----
+
+    const allBoxes = () => [...document.querySelectorAll(BOX_SELECTOR)].filter((b) => boxOf(b) === b);
+    // 关掉知乎的大图弹层：先发 Esc，没关掉的话再点一下弹层背景
+    const closeViewer = () => {
+        const target = document.activeElement || document.body;
+        const esc = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+        target.dispatchEvent(new KeyboardEvent('keydown', esc));
+        target.dispatchEvent(new KeyboardEvent('keyup', esc));
+        setTimeout(() => {
+            overlays.forEach((node) => {
+                if (!node.isConnected) return;
+                const fixed = [node, ...node.querySelectorAll(':scope > *, :scope > * > *')]
+                    .find((el) => getComputedStyle(el).position === 'fixed');
+                (fixed || node).click();
+            });
+        }, 150);
+    };
+    const toggleAllImages = () => {
+        const opened = allBoxes().filter((b) => b.hasAttribute(OPEN_ATTR));
+        const viewing = root.classList.contains(VIEWING_CLASS);
+        if (opened.length || viewing) {
+            if (viewing) closeViewer();
+            opened.forEach(close);
+            openKeys.clear();
+        } else {
+            allBoxes().forEach(open);
+        }
+    };
+
+    // ---- 快捷键：R 开关摸鱼模式，E 展开/收起全部图片（在输入框里打字时不触发） ----
 
     const isTyping = (el) => el instanceof Element
         && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -346,8 +372,7 @@ ${BOXES.map((b) => `html.zp-on ${b}[${OPEN_ATTR}]::after`).join(', ')} {
             if (on) disguise();
             else undisguise();
         } else {
-            const shown = root.classList.toggle(HEADER_CLASS);
-            localStorage.setItem(HEADER_STORE_KEY, shown ? '1' : '0');
+            toggleAllImages();
         }
     }, true);
 })();
